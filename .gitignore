@@ -1,0 +1,13 @@
+.gradle/
+.idea/
+*.iml
+local.properties
+app/build/
+build/
+*.apk
+*.aab
+*.jks
+*.keystore
+keystore.properties
+server/timedtap-notifier.env
+.DS_Store
