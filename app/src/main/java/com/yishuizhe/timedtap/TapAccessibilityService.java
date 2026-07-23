@@ -14,12 +14,14 @@ import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
 import android.os.Build;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.util.DisplayMetrics;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
@@ -49,6 +51,7 @@ public class TapAccessibilityService extends AccessibilityService {
     private long lastRecordedAt;
     private boolean replaying;
     private volatile String foregroundPackage;
+    private volatile long lastHomeRequestAt;
 
     static TapAccessibilityService get() { return instance.get(); }
 
@@ -353,10 +356,19 @@ public class TapAccessibilityService extends AccessibilityService {
 
     private boolean isHomeForeground() {
         String homePackage = resolveHomePackage();
-        return homePackage != null && homePackage.equals(foregroundPackage);
+        if (homePackage == null) return false;
+        String activePackage = activeRootPackage();
+        String observedPackage = activePackage != null ? activePackage : foregroundPackage;
+        if (homePackage.equals(observedPackage)) return true;
+
+        KeyguardManager keyguard = getSystemService(KeyguardManager.class);
+        boolean unlocked = keyguard == null || !keyguard.isKeyguardLocked();
+        return HomeForegroundPolicy.isConfirmedMiuiTransition(homePackage, observedPackage, unlocked,
+                SystemClock.elapsedRealtime() - lastHomeRequestAt);
     }
 
     private void requestSystemHome() {
+        lastHomeRequestAt = SystemClock.elapsedRealtime();
         performGlobalAction(GLOBAL_ACTION_HOME);
         Intent home = resolvedHomeIntent();
         if (home == null) return;
@@ -384,11 +396,19 @@ public class TapAccessibilityService extends AccessibilityService {
         return info != null && info.activityInfo != null ? info.activityInfo.packageName : null;
     }
 
+    private String activeRootPackage() {
+        AccessibilityNodeInfo root = getRootInActiveWindow();
+        if (root == null || root.getPackageName() == null) return null;
+        return root.getPackageName().toString();
+    }
+
     private String homeFailureMessage(String reason) {
         String expected = resolveHomePackage();
+        String active = activeRootPackage();
         return "执行失败：" + reason + "；期望桌面="
                 + (expected == null ? "未找到" : expected) + "，实际前台="
-                + (foregroundPackage == null ? "未知" : foregroundPackage);
+                + (foregroundPackage == null ? "未知" : foregroundPackage)
+                + "，活动窗口=" + (active == null ? "未知" : active);
     }
 
     private void failPlayback(int index, Runnable failure) {

@@ -14,8 +14,8 @@ android {
         applicationId = "com.yishuizhe.timedtap"
         minSdk = 26
         targetSdk = 34
-        versionCode = 6
-        versionName = "1.3.0"
+        versionCode = 7
+        versionName = "1.3.1"
         buildConfigField("String", "TIMEDTAP_NOTIFY_ENDPOINT", buildConfigString(notifyEndpoint))
         buildConfigField("String", "TIMEDTAP_NOTIFY_TOKEN", buildConfigString(notifyToken))
     }
